@@ -117,12 +117,16 @@ func (s *Server) injectHead(h string, siteName string, seo seoTags) string {
 	h = removeAllTags(h, `rel="icon"`)
 	h = removeAllTags(h, `rel="apple-touch-icon"`)
 	h = removeAllTags(h, `name="theme-color"`)
+	themeColor := s.Config.Web.ThemeColor
+	if themeColor == "" {
+		themeColor = brandNavy
+	}
 	// Insert brand tags right after </title> (or before </head> if no title).
 	for _, tag := range []string{
 		`<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">`,
 		`<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">`,
 		`<link rel="apple-touch-icon" sizes="180x180" href="` + appleTouchPath + `">`,
-		`<meta name="theme-color" content="` + brandNavy + `">`,
+		`<meta name="theme-color" content="` + themeColor + `">`,
 	} {
 		h = insertAfterTag(h, "</title>", tag)
 	}

@@ -21,22 +21,84 @@ func themeServer(t *testing.T, customCSS, assetsDir string) *httptest.Server {
 	web := fstest.MapFS{
 		"web/build/index.html": {Data: []byte(testShell)},
 	}
+	return themeServerConfig(t, config.WebConfig{
+		BaseURL:         "http://test.local",
+		SiteName:        "Test Lists",
+		CustomCSS:       customCSS,
+		CustomAssetsDir: assetsDir,
+	}, web)
+}
+
+func themeServerConfig(t *testing.T, webCfg config.WebConfig, web fstest.MapFS) *httptest.Server {
+	t.Helper()
 	st, err := sqlite.OpenInMemory()
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { st.Close() })
-	cfg := &config.Config{Web: config.WebConfig{
-		BaseURL:         "http://test.local",
-		SiteName:        "Test Lists",
-		CustomCSS:       customCSS,
-		CustomAssetsDir: assetsDir,
-	}}
+	cfg := &config.Config{Web: webCfg}
 	pipeline := &xmail.Pipeline{Store: st, WebBaseURL: cfg.Web.BaseURL}
 	srv := New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)), pipeline, "test", web)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts
+}
+
+func TestCustomBrandOverrides(t *testing.T) {
+	dir := t.TempDir()
+	assetsDir := filepath.Join(dir, "assets")
+	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"favicon.ico":      "custom-ico",
+		"favicon-32.png":   "custom-32",
+		"icon-512.png":     "custom-512",
+		"og-image.png":     "custom-og",
+		"site.webmanifest": `{"name":"Custom"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(assetsDir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	web := fstest.MapFS{
+		"web/build/index.html":     {Data: []byte(testShell)},
+		"web/build/favicon.ico":    {Data: []byte("embedded-ico")},
+		"web/build/favicon-16.png": {Data: []byte("embedded-16")},
+		"web/build/favicon-32.png": {Data: []byte("embedded-32")},
+	}
+	ts := themeServerConfig(t, config.WebConfig{
+		BaseURL:         "http://test.local",
+		SiteName:        "Test Lists",
+		CustomAssetsDir: assetsDir,
+		ThemeColor:      "#c0c0c0",
+	}, web)
+
+	for path, want := range map[string]string{
+		"/favicon.ico":      "custom-ico",
+		"/favicon-32.png":   "custom-32",
+		"/icon-512.png":     "custom-512",
+		"/og-image.png":     "custom-og",
+		"/site.webmanifest": `{"name":"Custom"}`,
+		"/favicon-16.png":   "embedded-16",
+	} {
+		if got := getBody(t, ts, path); got != want {
+			t.Errorf("GET %s = %q, want %q", path, got, want)
+		}
+	}
+	resp, err := ts.Client().Get(ts.URL + "/site.webmanifest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if got := resp.Header.Get("Content-Type"); got != "application/manifest+json" {
+		t.Errorf("manifest Content-Type = %q", got)
+	}
+
+	body := getBody(t, ts, "/")
+	if !strings.Contains(body, `<meta name="theme-color" content="#c0c0c0">`) {
+		t.Errorf("theme-color override missing:\n%s", body)
+	}
 }
 
 func TestCustomThemeServingAndInjection(t *testing.T) {

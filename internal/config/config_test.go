@@ -203,6 +203,7 @@ web:
   base_url: "https://lists.example.com"
   custom_css: "/etc/xmailman/custom.css"
   custom_assets_dir: "/etc/xmailman/assets"
+  theme_color: "#c0c0c0"
 `
 	cfg, err := LoadFromBytes([]byte(yaml))
 	if err != nil {
@@ -214,14 +215,19 @@ web:
 	if cfg.Web.CustomAssetsDir != "/etc/xmailman/assets" {
 		t.Errorf("Web.CustomAssetsDir = %q", cfg.Web.CustomAssetsDir)
 	}
+	if cfg.Web.ThemeColor != "#c0c0c0" {
+		t.Errorf("Web.ThemeColor = %q", cfg.Web.ThemeColor)
+	}
 
 	t.Setenv("XMAILMAN_WEB_CUSTOM_CSS", "/env/custom.css")
 	t.Setenv("XMAILMAN_WEB_CUSTOM_ASSETS_DIR", "/env/assets")
+	t.Setenv("XMAILMAN_WEB_THEME_COLOR", "#e10000")
 	cfg, err = LoadFromBytes([]byte("web:\n  base_url: \"https://lists.example.com\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Web.CustomCSS != "/env/custom.css" || cfg.Web.CustomAssetsDir != "/env/assets" {
+	if cfg.Web.CustomCSS != "/env/custom.css" || cfg.Web.CustomAssetsDir != "/env/assets" ||
+		cfg.Web.ThemeColor != "#e10000" {
 		t.Errorf("env overrides not applied: %+v", cfg.Web)
 	}
 }
@@ -246,6 +252,7 @@ func TestValidate_CustomTheme(t *testing.T) {
 	cfg := base()
 	cfg.Web.CustomCSS = cssPath
 	cfg.Web.CustomAssetsDir = assetsDir
+	cfg.Web.ThemeColor = "#c0c0c0"
 	if err := cfg.Validate(); err != nil {
 		t.Errorf("valid custom theme paths: %v", err)
 	}
@@ -269,6 +276,11 @@ func TestValidate_CustomTheme(t *testing.T) {
 	cfg.Web.CustomAssetsDir = cssPath
 	if err := cfg.Validate(); err == nil {
 		t.Error("file custom_assets_dir accepted")
+	}
+	cfg = base()
+	cfg.Web.ThemeColor = "silver"
+	if err := cfg.Validate(); err == nil {
+		t.Error("invalid theme_color accepted")
 	}
 }
 

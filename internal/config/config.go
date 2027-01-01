@@ -67,6 +67,9 @@ type WebConfig struct {
 	// CustomAssetsDir is an optional local directory served read-only under
 	// /custom/ for assets referenced by CustomCSS.
 	CustomAssetsDir string `yaml:"custom_assets_dir"`
+	// ThemeColor is the browser theme-color metadata. Empty uses the built-in
+	// xMailman brand navy.
+	ThemeColor string `yaml:"theme_color"`
 }
 
 type RateLimitConfig struct {
@@ -133,7 +136,10 @@ func GenerateDefault() ([]byte, error) {
 	return append(header, data...), nil
 }
 
-var secretRefRe = regexp.MustCompile(`\$\{([A-Z_][A-Z0-9_]*)\}`)
+var (
+	secretRefRe = regexp.MustCompile(`\$\{([A-Z_][A-Z0-9_]*)\}`)
+	hexColorRe  = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+)
 
 func expandSecretRefs(data []byte) []byte {
 	return secretRefRe.ReplaceAllFunc(data, func(match []byte) []byte {
@@ -210,6 +216,7 @@ func applyEnvOverrides(cfg *Config) {
 	setStrFromEnv(envPrefix+"WEB_SITE_NAME", &cfg.Web.SiteName)
 	setStrFromEnv(envPrefix+"WEB_CUSTOM_CSS", &cfg.Web.CustomCSS)
 	setStrFromEnv(envPrefix+"WEB_CUSTOM_ASSETS_DIR", &cfg.Web.CustomAssetsDir)
+	setStrFromEnv(envPrefix+"WEB_THEME_COLOR", &cfg.Web.ThemeColor)
 	setIntFromEnv(envPrefix+"RATE_LIMITS_SUBSCRIBE_PER_HOUR", &cfg.RateLimits.SubscribePerHour)
 	setIntFromEnv(envPrefix+"RATE_LIMITS_MAGIC_LINK_PER_HOUR", &cfg.RateLimits.MagicLinkPerHour)
 	setIntFromEnv(envPrefix+"RATE_LIMITS_MAGIC_LINK_PER_IP_PER_HOUR", &cfg.RateLimits.MagicLinkPerIPPerHour)
@@ -267,6 +274,9 @@ func (c *Config) Validate() error {
 		if !info.IsDir() {
 			return fmt.Errorf("web.custom_assets_dir must be a directory: %s", c.Web.CustomAssetsDir)
 		}
+	}
+	if c.Web.ThemeColor != "" && !hexColorRe.MatchString(c.Web.ThemeColor) {
+		return fmt.Errorf("web.theme_color must be a #RRGGBB hex color (got %q)", c.Web.ThemeColor)
 	}
 	switch c.SMTP.TLS {
 	case "none", "starttls", "starttls-required", "implicit":
