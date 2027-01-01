@@ -20,6 +20,10 @@ render it, so the same parsing cannot drift across surfaces.
   HTML-only message renders its HTML by default. All HTML is sanitized
   (`bluemonday`) — the archive is members-only, but it still renders untrusted
   sender-supplied HTML, so script/event stripping is mandatory.
+- Explicit `http(s)://` URLs in plain-text bodies are linkified for display
+  after HTML-escaping the surrounding text; only sanitized server-generated
+  anchors with `rel="noopener noreferrer"` are emitted, and trailing
+  punctuation is kept outside the link.
 - Nested `message/rfc822` parts render inline as quoted sub-messages
   (From/Date/Subject + body, recursively) so a forwarded email reads as a
   thread, with a depth cap of 3 before collapsing to a "view attached message"

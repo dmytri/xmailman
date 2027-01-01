@@ -1,5 +1,6 @@
 <script lang="ts">
 	import MessageBody from './message-body.svelte';
+	import { linkifyPlainText } from '$lib/linkify';
 	import type { ParsedMessage } from '$lib/types';
 
 	let {
@@ -82,7 +83,7 @@
 	<!-- The HTML is sanitized server-side (ADR 0026). -->
 	<div class="html-body text-sm leading-relaxed">{@html renderedHtml()}</div>
 {:else if msg.text}
-	<pre class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{msg.text}</pre>
+	<pre class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{@html linkifyPlainText(msg.text)}</pre>
 {:else if hasBody && msg.html}
 	<!-- html-only message renders by default (no text part to fall back to) -->
 	<div class="html-body text-sm leading-relaxed">{@html renderedHtml()}</div>
