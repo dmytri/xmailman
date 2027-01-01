@@ -358,6 +358,12 @@ passwordless web UI. See `CONTEXT.md` for the domain language and `docs/adr/` fo
   read per request; only GET/HEAD allowed.
 - ADR 0030.
 
+### DMARC-safe From munging — done
+- Delivered list posts rewrite `From` to `"Author via list" <list@domain>`
+  while preserving the original address in the archive, so Mailgun's
+  list-domain DKIM/SPF align with the visible From domain for DMARC.
+- ADR 0031.
+
 ## Next
 
 ### Launch (open source) — done

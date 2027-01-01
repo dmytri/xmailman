@@ -47,6 +47,7 @@ Captured from a live instance seeded with demo data — reproduce them with
 **Moderation & roles**
 - Held-message moderation (approve / reject / discard) from email, CLI, and web,
   plus optional first-post moderation for new discussion subscribers
+- DMARC-safe list-post `From` munging (author preserved in the display name)
 - Roles: **Owner**, **Moderator**, **Designated Sender** (newsletter allowlist),
   and instance-wide **Administrator** — the web console surfaces what you can do
 - Immutable audit trail of every privileged action, surfaced on the web and CLI
