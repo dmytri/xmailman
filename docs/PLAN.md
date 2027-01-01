@@ -350,7 +350,10 @@ passwordless web UI. See `CONTEXT.md` for the domain language and `docs/adr/` fo
 ### Custom CSS and assets — done
 - Optional `web.custom_css` (local CSS file served at `/custom.css` and linked
   after the embedded stylesheet) and `web.custom_assets_dir` (read-only
-  directory served under `/custom/`, no directory listing).
+  directory served under `/custom/`, no directory listing; known root brand
+  files in the directory override embedded favicon/app icons, link-preview
+  image, and web manifest). Optional `web.theme_color` overrides browser
+  `theme-color` metadata.
 - Paths validated at startup; files served with `Cache-Control: no-cache` and
   read per request; only GET/HEAD allowed.
 - ADR 0030.
