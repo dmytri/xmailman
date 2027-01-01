@@ -84,13 +84,16 @@
 	<a href={`/l/${addr}/archives`} class="text-sm text-muted-foreground hover:text-foreground">
 		&larr; Back to archives
 	</a>
-	<div class="mt-3 border-b pb-4">
-		<h1 class="text-2xl font-bold tracking-tight">{msg?.subject || '(no subject)'}</h1>
-		<p class="mt-2 text-sm text-muted-foreground">
-			<span class="font-medium text-foreground">{msg?.from}</span> · {msg ? fmtDate(msg.received_at) : ''}
-		</p>
-	</div>
 	{#if msg}
-		<MessageBody msg={msg.body} downloadPrefix={attachmentPrefix} />
+		<article class="archive-message mt-3">
+			<header class="border-b pb-4">
+				<h1 class="text-2xl font-bold tracking-tight">{msg.subject || '(no subject)'}</h1>
+				<p class="mt-2 text-sm text-muted-foreground">
+					<span class="font-medium text-foreground">{msg.from}</span> ·
+					<time datetime={msg.received_at}>{fmtDate(msg.received_at)}</time>
+				</p>
+			</header>
+			<MessageBody msg={msg.body} downloadPrefix={attachmentPrefix} />
+		</article>
 	{/if}
 {/if}
