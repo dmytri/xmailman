@@ -16,6 +16,7 @@ import (
 	"net/http"
 	netmail "net/mail"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,19 @@ const (
 	customCSSPath     = "/custom.css"
 	customAssetsPath  = "/custom/"
 )
+
+// brandOverrideFiles are fixed root-level assets an operator can override
+// from web.custom_assets_dir without rebuilding the embedded SPA.
+var brandOverrideFiles = map[string]bool{
+	"favicon.ico":          true,
+	"favicon-16.png":       true,
+	"favicon-32.png":       true,
+	"apple-touch-icon.png": true,
+	"icon-192.png":         true,
+	"icon-512.png":         true,
+	"og-image.png":         true,
+	"site.webmanifest":     true,
+}
 
 type contextKey string
 
@@ -130,6 +144,9 @@ func (s *Server) spaHandler(webFS []fs.FS) http.Handler {
 		if p == "" {
 			p = "index.html"
 		}
+		if brandOverrideFiles[p] && s.serveBrandOverride(w, r, p) {
+			return
+		}
 		// Real static assets (scripts, styles, images, robots.txt) are served
 		// directly. Everything else — an existing .html shell or a client-side
 		// route with no file — gets the injected SPA shell.
@@ -142,6 +159,30 @@ func (s *Server) spaHandler(webFS []fs.FS) http.Handler {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(body))
 	})
+}
+
+// serveBrandOverride serves a root-level brand asset from custom_assets_dir
+// when present, falling back to the embedded SPA file otherwise.
+func (s *Server) serveBrandOverride(w http.ResponseWriter, r *http.Request, name string) bool {
+	if s.Config.Web.CustomAssetsDir == "" ||
+		(r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		return false
+	}
+	f, err := os.Open(filepath.Join(s.Config.Web.CustomAssetsDir, name))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		return false
+	}
+	if name == "site.webmanifest" {
+		w.Header().Set("Content-Type", "application/manifest+json")
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeContent(w, r, name, info.ModTime(), f)
+	return true
 }
 
 // Handler returns the HTTP handler (the registered routes), for tests and for

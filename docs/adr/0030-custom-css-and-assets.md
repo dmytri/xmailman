@@ -19,6 +19,14 @@ referenced by the custom stylesheet. It is served at `/custom/<path>` with
 `Cache-Control: no-cache`; directory paths are never served or listed, and
 only GET/HEAD are allowed. The path is validated at startup.
 
+Known root-level brand files in `web.custom_assets_dir` — `favicon.ico`,
+`favicon-16.png`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`,
+`icon-512.png`, `og-image.png`, and `site.webmanifest` — override the embedded
+files at their existing URLs, so a site can replace its favicon/app icons,
+link-preview image, and manifest without rebuilding the SPA. Missing files
+fall back to the embedded build. `web.theme_color` (`#RRGGBB`, optional)
+overrides the browser `theme-color` metadata; empty keeps the built-in navy.
+
 Both settings are disabled by default and remain operator-owned files, so they
 fit container volume mounts, backups, and the single-binary deployment model.
 No JavaScript injection, database-stored CSS, or admin-editable theme endpoint
