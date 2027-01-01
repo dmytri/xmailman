@@ -26,7 +26,8 @@ type ModifyMessageOptions struct {
 //   - Adds standard List-* headers (always)
 //   - Adds subject prefix if enabled (e.g., "[dev]")
 //   - Appends footer if enabled
-//   - Rewrites From header for DMARC-protected sender domains
+//   - Munges From to the list address (preserving the author in the display
+//     name) so DMARC alignment uses the list's authenticated domain
 //
 // Returns the modified raw message bytes.
 func ModifyMessage(raw []byte, opts ModifyMessageOptions) ([]byte, error) {
@@ -49,6 +50,25 @@ func ModifyMessage(raw []byte, opts ModifyMessageOptions) ([]byte, error) {
 		if !strings.HasPrefix(subject, opts.List.Settings.SubjectPrefix) {
 			setHeader(headers, "Subject", opts.List.Settings.SubjectPrefix+" "+subject)
 		}
+	}
+
+	// Always munge From for list posts. Mailgun signs the list's sending
+	// domain, not the author's domain; preserving an arbitrary From domain
+	// breaks DMARC for authors whose domain publishes a restrictive policy
+	// (e.g. p=quarantine/reject) and triggers warnings when forwarded.
+	if from := headers.Get("From"); from != "" {
+		display := from
+		if addr, err := mail.ParseAddress(from); err == nil {
+			display = addr.Name
+			if display == "" {
+				display = addr.Address
+			}
+		}
+		munged := (&mail.Address{
+			Name:    display + " via " + opts.List.ListName,
+			Address: opts.List.Address(),
+		}).String()
+		setHeader(headers, "From", munged)
 	}
 
 	// List-* headers (RFC 2369, RFC 2919).
