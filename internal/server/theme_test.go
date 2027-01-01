@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/barats/xmailman/internal/config"
 	xmail "github.com/barats/xmailman/internal/mail"
+	"github.com/barats/xmailman/internal/model"
 	"github.com/barats/xmailman/internal/store/sqlite"
 )
 
@@ -98,6 +100,47 @@ func TestCustomBrandOverrides(t *testing.T) {
 	body := getBody(t, ts, "/")
 	if !strings.Contains(body, `<meta name="theme-color" content="#c0c0c0">`) {
 		t.Errorf("theme-color override missing:\n%s", body)
+	}
+}
+
+func TestListOGImageOverride(t *testing.T) {
+	dir := t.TempDir()
+	assetsDir := filepath.Join(dir, "assets")
+	if err := os.MkdirAll(filepath.Join(assetsDir, "lists"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(assetsDir, "lists", "dev@example.com.png"), []byte("custom-list-og"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := sqlite.OpenInMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+	d, _ := st.CreateDomain(ctx, "example.com", "")
+	if _, err := st.CreateList(ctx, "dev", d.ID, "example.com", "Development list", model.ListTypeDiscussion); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Web: config.WebConfig{
+		BaseURL:         "http://test.local",
+		SiteName:        "xMailman",
+		CustomAssetsDir: assetsDir,
+	}}
+	web := fstest.MapFS{"web/build/index.html": {Data: []byte(testShell)}}
+	srv := New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)), &xmail.Pipeline{Store: st, WebBaseURL: cfg.Web.BaseURL}, "test", web)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	body := getBody(t, ts, "/l/dev@example.com")
+	if !strings.Contains(body, `property="og:image" content="http://test.local/custom/lists/dev@example.com.png"`) {
+		t.Errorf("per-list og:image missing:\n%s", body)
+	}
+	if !strings.Contains(body, "<title>Development list — dev@example.com</title>") {
+		t.Errorf("list-specific title missing:\n%s", body)
+	}
+	if got := getBody(t, ts, "/custom/lists/dev@example.com.png"); got != "custom-list-og" {
+		t.Errorf("custom list OG image = %q", got)
 	}
 }
 

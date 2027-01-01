@@ -27,6 +27,12 @@ link-preview image, and manifest without rebuilding the SPA. Missing files
 fall back to the embedded build. `web.theme_color` (`#RRGGBB`, optional)
 overrides the browser `theme-color` metadata; empty keeps the built-in navy.
 
+Per-list link-preview cards can be supplied as
+`web.custom_assets_dir/lists/<list>@<domain>.png`; list pages then use that
+image for `og:image`/`twitter:image` instead of the global `/og-image.png`.
+List page titles/descriptions are derived from the list's description and
+type.
+
 Both settings are disabled by default and remain operator-owned files, so they
 fit container volume mounts, backups, and the single-binary deployment model.
 No JavaScript injection, database-stored CSS, or admin-editable theme endpoint
