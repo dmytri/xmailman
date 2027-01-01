@@ -24,6 +24,10 @@ render it, so the same parsing cannot drift across surfaces.
   after HTML-escaping the surrounding text; only sanitized server-generated
   anchors with `rel="noopener noreferrer"` are emitted, and trailing
   punctuation is kept outside the link.
+- Archive detail gives each post semantic `<article>`/`<header>` structure
+  with an `<h1>` subject and `<time>` byline before the rendered body, so
+  Firefox Reader View (and other Readability-style extractors) can identify
+  and reformat the post.
 - Nested `message/rfc822` parts render inline as quoted sub-messages
   (From/Date/Subject + body, recursively) so a forwarded email reads as a
   thread, with a depth cap of 3 before collapsing to a "view attached message"
