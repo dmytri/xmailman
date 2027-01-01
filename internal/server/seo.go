@@ -1,8 +1,11 @@
 package server
 
 import (
+	"fmt"
 	"html"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -24,6 +27,7 @@ type seoTags struct {
 	Description string
 	NoIndex     bool
 	Canonical   string // absolute URL; empty for pages without public SEO
+	Image       string // absolute og:image URL; empty uses the instance default
 }
 
 // seoTagsFor returns the head tags for a request path.
@@ -72,14 +76,32 @@ func (s *Server) seoTagsForList(r *http.Request, def seoTags) seoTags {
 		return notFoundTags(site)
 	}
 	desc := l.Description
-	if desc == "" {
-		desc = "Subscribe to the " + rest + " mailing list."
+	title := rest + " — " + site
+	description := "Subscribe to the " + rest + " mailing list."
+	if strings.TrimSpace(desc) != "" {
+		title = desc + " — " + rest
+		description = fmt.Sprintf("%s — %s mailing list on %s.", desc, l.ListType, site)
 	}
 	return seoTags{
-		Title:       rest + " — " + site,
-		Description: desc,
+		Title:       title,
+		Description: description,
 		Canonical:   s.Config.Web.BaseURL + "/l/" + rest,
+		Image:       s.listOGImage(l.Address()),
 	}
+}
+
+// listOGImage returns a per-list OG image URL when the operator has placed
+// lists/<address>.png in web.custom_assets_dir; otherwise "" falls back to
+// the global /og-image.png.
+func (s *Server) listOGImage(address string) string {
+	dir := s.Config.Web.CustomAssetsDir
+	if dir == "" {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(dir, "lists", address+".png")); err != nil {
+		return ""
+	}
+	return s.baseURLOrEmpty() + "/custom/lists/" + address + ".png"
 }
 
 func notFoundTags(site string) seoTags {
@@ -132,7 +154,10 @@ func (s *Server) injectHead(h string, siteName string, seo seoTags) string {
 	}
 	if seo.Canonical != "" {
 		h = setTag(h, `rel="canonical"`, "", `<link rel="canonical" href="`+html.EscapeString(seo.Canonical)+`">`)
-		ogImage := s.baseURLOrEmpty() + ogImagePath
+		ogImage := seo.Image
+		if ogImage == "" {
+			ogImage = s.baseURLOrEmpty() + ogImagePath
+		}
 		og := []struct{ attr, content string }{
 			{`property="og:title"`, title},
 			{`property="og:description"`, seo.Description},

@@ -112,8 +112,8 @@ func TestSEOInjection_Routes(t *testing.T) {
 
 	t.Run("list page", func(t *testing.T) {
 		body := getBody(t, ts, "/l/dev@example.com")
-		mustContain(t, body, "<title>dev@example.com — xMailman</title>")
-		mustContain(t, body, `name="description" content="Development list"`)
+		mustContain(t, body, "<title>Development list — dev@example.com</title>")
+		mustContain(t, body, `name="description" content="Development list — discussion mailing list on xMailman."`)
 		mustContain(t, body, `<link rel="canonical" href="http://test.local/l/dev@example.com"`)
 		mustContain(t, body, `property="og:url" content="http://test.local/l/dev@example.com"`)
 		mustNotContain(t, body, `name="robots" content="noindex"`)
