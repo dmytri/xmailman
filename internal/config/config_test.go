@@ -96,6 +96,9 @@ func TestLoadConfig_AppliesDefaults(t *testing.T) {
 	if cfg.RateLimits.PostsPerHour != 10 {
 		t.Errorf("default RateLimits.PostsPerHour = %d, want %d", cfg.RateLimits.PostsPerHour, 10)
 	}
+	if cfg.RateLimits.ArchiveResendPerHour != 10 {
+		t.Errorf("default RateLimits.ArchiveResendPerHour = %d, want %d", cfg.RateLimits.ArchiveResendPerHour, 10)
+	}
 	if cfg.Queue.MaxRetries != 8 {
 		t.Errorf("default Queue.MaxRetries = %d, want %d", cfg.Queue.MaxRetries, 8)
 	}
@@ -113,11 +116,13 @@ smtp:
 	os.Setenv("XMAILMAN_SMTP_HOST", "relay.example.com")
 	os.Setenv("XMAILMAN_SMTP_PORT", "587")
 	os.Setenv("XMAILMAN_RATE_LIMITS_MAGIC_LINK_PER_IP_PER_HOUR", "77")
+	os.Setenv("XMAILMAN_RATE_LIMITS_ARCHIVE_RESEND_PER_HOUR", "8")
 	os.Setenv("XMAILMAN_WEB_SITE_NAME", "My Lists")
 	defer os.Unsetenv("XMAILMAN_HTTP_LISTEN")
 	defer os.Unsetenv("XMAILMAN_SMTP_HOST")
 	defer os.Unsetenv("XMAILMAN_SMTP_PORT")
 	defer os.Unsetenv("XMAILMAN_RATE_LIMITS_MAGIC_LINK_PER_IP_PER_HOUR")
+	defer os.Unsetenv("XMAILMAN_RATE_LIMITS_ARCHIVE_RESEND_PER_HOUR")
 	defer os.Unsetenv("XMAILMAN_WEB_SITE_NAME")
 
 	cfg, err := LoadFromBytes([]byte(yaml))
@@ -135,6 +140,9 @@ smtp:
 	}
 	if cfg.RateLimits.MagicLinkPerIPPerHour != 77 {
 		t.Errorf("RateLimits.MagicLinkPerIPPerHour = %d, want %d (env override)", cfg.RateLimits.MagicLinkPerIPPerHour, 77)
+	}
+	if cfg.RateLimits.ArchiveResendPerHour != 8 {
+		t.Errorf("RateLimits.ArchiveResendPerHour = %d, want %d (env override)", cfg.RateLimits.ArchiveResendPerHour, 8)
 	}
 	if cfg.Web.SiteName != "My Lists" {
 		t.Errorf("Web.SiteName = %q, want %q (env override)", cfg.Web.SiteName, "My Lists")

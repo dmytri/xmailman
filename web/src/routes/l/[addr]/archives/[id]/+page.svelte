@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { ApiError, getArchiveEntry } from '$lib/api';
+	import { ApiError, getArchiveEntry, sendArchiveEntry } from '$lib/api';
 	import type { ArchiveMessage } from '$lib/types';
 	import { fmtDate } from '$lib/dates';
 	import { getSiteName, setSeo } from '$lib/seo';
-	import { buttonVariants } from '$lib/components/ui/button';
+	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import { Card } from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import MessageBody from '$lib/components/message-body.svelte';
@@ -49,6 +49,27 @@
 	});
 
 	const attachmentPrefix = `/api/lists/${encodeURIComponent(domain)}/${encodeURIComponent(listName)}/archives/${id}/attachments`;
+
+	let sending = $state(false);
+	let resendState: 'idle' | 'sent' | 'error' = $state('idle');
+	let resendMessage = $state('');
+
+	async function resendPost() {
+		if (sending) return;
+		sending = true;
+		resendState = 'idle';
+		resendMessage = '';
+		try {
+			const res = await sendArchiveEntry(domain, listName, id);
+			resendState = 'sent';
+			resendMessage = `Sent to ${res.to}`;
+		} catch (e) {
+			resendState = 'error';
+			resendMessage = e instanceof Error ? e.message : 'Could not send this post.';
+		} finally {
+			sending = false;
+		}
+	}
 </script>
 
 {#if phase === 'loading'}
@@ -87,11 +108,26 @@
 	{#if msg}
 		<article class="archive-message mt-3">
 			<header class="border-b pb-4">
-				<h1 class="text-2xl font-bold tracking-tight">{msg.subject || '(no subject)'}</h1>
-				<p class="mt-2 text-sm text-muted-foreground">
-					<span class="font-medium text-foreground">{msg.from}</span> ·
-					<time datetime={msg.received_at}>{fmtDate(msg.received_at)}</time>
-				</p>
+				<div class="flex flex-wrap items-start justify-between gap-3">
+					<div class="min-w-0">
+						<h1 class="text-2xl font-bold tracking-tight">{msg.subject || '(no subject)'}</h1>
+						<p class="mt-2 text-sm text-muted-foreground">
+							<span class="font-medium text-foreground">{msg.from}</span> ·
+							<time datetime={msg.received_at}>{fmtDate(msg.received_at)}</time>
+						</p>
+					</div>
+					<div class="flex shrink-0 flex-col items-end gap-1">
+						<Button type="button" variant="outline" size="sm" disabled={sending} onclick={resendPost}>
+							{sending ? 'Sending…' : 'Email me this post'}
+						</Button>
+						{#if resendState === 'sent'}
+							<p class="text-xs text-muted-foreground">{resendMessage}</p>
+						{/if}
+						{#if resendState === 'error'}
+							<p class="text-xs text-destructive">{resendMessage}</p>
+						{/if}
+					</div>
+				</div>
 			</header>
 			<MessageBody msg={msg.body} downloadPrefix={attachmentPrefix} />
 		</article>

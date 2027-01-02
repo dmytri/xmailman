@@ -74,6 +74,7 @@ type Server struct {
 	magicLinkIPLimiter    *keyedRateLimiter
 	magicLinkEmailLimiter *keyedRateLimiter
 	subscribeLimiter      *keyedRateLimiter
+	archiveResendLimiter  *keyedRateLimiter
 }
 
 // New creates a new HTTP server. version is the build-time version (see
@@ -94,6 +95,7 @@ func New(cfg *config.Config, st store.Store, logger *slog.Logger, pipeline *xmai
 		magicLinkIPLimiter:    newKeyedRateLimiter(defaultInt(cfg.RateLimits.MagicLinkPerIPPerHour, 50), 2*time.Hour),
 		magicLinkEmailLimiter: newKeyedRateLimiter(defaultInt(cfg.RateLimits.MagicLinkPerHour, 3), 2*time.Hour),
 		subscribeLimiter:      newKeyedRateLimiter(defaultInt(cfg.RateLimits.SubscribePerHour, 5), 2*time.Hour),
+		archiveResendLimiter:  newKeyedRateLimiter(defaultInt(cfg.RateLimits.ArchiveResendPerHour, 10), 2*time.Hour),
 	}
 	mux := http.NewServeMux()
 	s.registerRoutes(mux)
@@ -393,6 +395,8 @@ func (s *Server) handleListDetail(w http.ResponseWriter, r *http.Request) {
 		s.handleArchives(w, r, l)
 	case len(parts) >= 6 && parts[2] == "archives" && parts[4] == "attachments":
 		s.handleArchiveAttachment(w, r, l, parts[3], parts[5])
+	case len(parts) == 5 && parts[2] == "archives" && parts[4] == "send":
+		s.handleArchiveSend(w, r, l, parts[3])
 	case len(parts) >= 4 && parts[2] == "archives":
 		s.handleArchiveEntry(w, r, l, parts[3])
 	default:
@@ -868,6 +872,58 @@ func (s *Server) handleArchiveEntry(w http.ResponseWriter, r *http.Request, l *m
 	})
 }
 
+// handleArchiveSend emails an archived post to the signed-in member who is
+// requesting it. The recipient is always the session subscriber; no arbitrary
+// address can be supplied. The copy reuses list delivery formatting (DMARC
+// From munging, list headers/footer) but bypasses archive/moderation and is
+// queued only to that member.
+func (s *Server) handleArchiveSend(w http.ResponseWriter, r *http.Request, l *model.List, idStr string) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sub, ok := s.requireMemberSubscriber(w, r, l)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	e, err := s.Store.GetArchiveEntry(r.Context(), id)
+	if err != nil || e.ListID != l.ID {
+		writeJSON(w, 404, map[string]string{"error": "message not found"})
+		return
+	}
+	if !s.archiveResendLimiter.allow(strings.ToLower(sub.Email)) {
+		writeRateLimited(w, s.archiveResendLimiter.retryAfter(strings.ToLower(sub.Email)))
+		return
+	}
+	modified, err := xmail.ModifyMessage(e.Body, xmail.ModifyMessageOptions{
+		List:           *l,
+		WebBaseURL:     s.Config.Web.BaseURL,
+		UnsubscribeURL: fmt.Sprintf("%s/unsubscribe?list=%s&email=%s", s.Config.Web.BaseURL, l.Address(), sub.Email),
+		ResentTo:       sub.Email,
+	})
+	if err != nil {
+		s.Logger.Error("archive resend format", "list", l.Address(), "id", e.ID, "error", err)
+		writeJSON(w, 500, map[string]string{"error": "failed to prepare archived post"})
+		return
+	}
+	verp, err := xmail.EncodeVERP(l.Address(), sub.Email)
+	if err != nil {
+		writeJSON(w, 500, map[string]string{"error": "failed to prepare archived post"})
+		return
+	}
+	if err := s.Store.Enqueue(r.Context(), l.ID, l.Address(), sub.Email, modified, verp, sub.Email); err != nil {
+		s.Logger.Error("archive resend enqueue", "list", l.Address(), "id", e.ID, "error", err)
+		writeJSON(w, 500, map[string]string{"error": "failed to queue archived post"})
+		return
+	}
+	writeJSON(w, 202, map[string]string{"status": "queued", "to": sub.Email})
+}
+
 // handleArchiveAttachment streams one attachment of an archived message,
 // members-only like the archive itself (ADR 0026). Attachments are addressed
 // by ordinal, assigned depth-first across the message tree at parse time.
@@ -943,17 +999,24 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 // of the list, per the members-only Archive rule. On failure it writes the
 // response and returns false.
 func (s *Server) requireMember(w http.ResponseWriter, r *http.Request, l *model.List) bool {
+	_, ok := s.requireMemberSubscriber(w, r, l)
+	return ok
+}
+
+// requireMemberSubscriber authenticates the caller and verifies they hold an
+// Active or Held subscription to the list, returning the Subscriber.
+func (s *Server) requireMemberSubscriber(w http.ResponseWriter, r *http.Request, l *model.List) (*model.Subscriber, bool) {
 	sub, ok := s.authenticate(r)
 	if !ok {
 		writeJSON(w, 401, map[string]string{"error": "unauthorized"})
-		return false
+		return nil, false
 	}
 	subscr, err := s.Store.GetSubscription(r.Context(), l.ID, sub.ID)
 	if err != nil || (subscr.Status != model.SubscriptionStatusActive && subscr.Status != model.SubscriptionStatusHeld) {
 		writeJSON(w, 403, map[string]string{"error": "members only"})
-		return false
+		return nil, false
 	}
-	return true
+	return sub, true
 }
 
 // authenticate resolves the session cookie to a Subscriber, or returns ok=false.

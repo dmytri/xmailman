@@ -20,6 +20,11 @@ type ModifyMessageOptions struct {
 	List           model.List
 	WebBaseURL     string // e.g., "https://lists.example.com"
 	UnsubscribeURL string // one-click unsubscribe URL for the recipient
+	// ResentTo, when set, builds a personal archive-resend copy: To is
+	// replaced with this verified subscriber address, Cc/Bcc are removed,
+	// Reply-To is the list, and a diagnostic header is added. Original
+	// Message-ID/In-Reply-To/References/Date are preserved for threading.
+	ResentTo string
 }
 
 // ModifyMessage applies list-specific modifications to a raw RFC 822 message:
@@ -43,6 +48,7 @@ func ModifyMessage(raw []byte, opts ModifyMessageOptions) ([]byte, error) {
 
 	// Modify headers.
 	headers := msg.Header
+	listAddr := opts.List.Address()
 
 	// Subject prefix.
 	if opts.List.Settings.SubjectPrefix != "" {
@@ -71,8 +77,17 @@ func ModifyMessage(raw []byte, opts ModifyMessageOptions) ([]byte, error) {
 		setHeader(headers, "From", munged)
 	}
 
+	// Personal archive resend: address the copy to the requesting member,
+	// strip other recipients, direct replies to the list, and mark it.
+	if opts.ResentTo != "" {
+		setHeader(headers, "To", opts.ResentTo)
+		delete(headers, "Cc")
+		delete(headers, "Bcc")
+		setHeader(headers, "Reply-To", listAddr)
+		setHeader(headers, "X-XMailman-Archive-Resend", "yes")
+	}
+
 	// List-* headers (RFC 2369, RFC 2919).
-	listAddr := opts.List.Address()
 	listID := fmt.Sprintf("<%s.%s>", opts.List.ListName, opts.List.Domain)
 	setHeader(headers, "List-Id", listID)
 	setHeader(headers, "List-Post", fmt.Sprintf("<mailto:%s>", listAddr))
@@ -193,7 +208,7 @@ func writeHeaders(out *bytes.Buffer, headers mail.Header) {
 	// Write key headers in a deterministic order, then remaining ones.
 	priorityKeys := []string{
 		"Return-Path", "Delivered-To", "Received", "From", "To", "Cc",
-		"Subject", "Date", "Message-ID", "In-Reply-To", "References",
+		"Subject", "Date", "Message-ID", "In-Reply-To", "References", "Reply-To",
 		"List-Id", "List-Post", "List-Help", "List-Subscribe",
 		"List-Unsubscribe", "List-Unsubscribe-Post", "List-Archive",
 	}

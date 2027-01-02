@@ -364,6 +364,12 @@ passwordless web UI. See `CONTEXT.md` for the domain language and `docs/adr/` fo
   list-domain DKIM/SPF align with the visible From domain for DMARC.
 - ADR 0031.
 
+### Archive post resend — done
+- Members-only "Email me this post" action queues a personal copy of an
+  archived post to the signed-in subscriber, preserving threading headers and
+  reusing DMARC-safe list formatting; rate-limited per subscriber.
+- ADR 0032.
+
 ## Next
 
 ### Launch (open source) — done
