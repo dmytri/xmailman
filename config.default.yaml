@@ -44,5 +44,6 @@ rate_limits:
   magic_link_per_hour: 3
   magic_link_per_ip_per_hour: 50
   posts_per_hour: 10
+  archive_resend_per_hour: 10
 queue:
   max_retries: 8
