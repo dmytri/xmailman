@@ -79,6 +79,9 @@ type RateLimitConfig struct {
 	// anti-flood ceiling distinct from the per-email send cap above (ADR 0023).
 	MagicLinkPerIPPerHour int `yaml:"magic_link_per_ip_per_hour"`
 	PostsPerHour          int `yaml:"posts_per_hour"`
+	// ArchiveResendPerHour caps self-service "email me this post" requests per
+	// subscriber (uses the same per-instance limiter model as above).
+	ArchiveResendPerHour int `yaml:"archive_resend_per_hour"`
 }
 
 // QueueConfig controls the outbound queue worker.
@@ -194,6 +197,9 @@ func applyDefaults(cfg *Config) {
 	if cfg.RateLimits.PostsPerHour == 0 {
 		cfg.RateLimits.PostsPerHour = 10
 	}
+	if cfg.RateLimits.ArchiveResendPerHour == 0 {
+		cfg.RateLimits.ArchiveResendPerHour = 10
+	}
 	if cfg.Queue.MaxRetries == 0 {
 		cfg.Queue.MaxRetries = 8
 	}
@@ -221,6 +227,7 @@ func applyEnvOverrides(cfg *Config) {
 	setIntFromEnv(envPrefix+"RATE_LIMITS_MAGIC_LINK_PER_HOUR", &cfg.RateLimits.MagicLinkPerHour)
 	setIntFromEnv(envPrefix+"RATE_LIMITS_MAGIC_LINK_PER_IP_PER_HOUR", &cfg.RateLimits.MagicLinkPerIPPerHour)
 	setIntFromEnv(envPrefix+"RATE_LIMITS_POSTS_PER_HOUR", &cfg.RateLimits.PostsPerHour)
+	setIntFromEnv(envPrefix+"RATE_LIMITS_ARCHIVE_RESEND_PER_HOUR", &cfg.RateLimits.ArchiveResendPerHour)
 	setIntFromEnv(envPrefix+"QUEUE_MAX_RETRIES", &cfg.Queue.MaxRetries)
 }
 

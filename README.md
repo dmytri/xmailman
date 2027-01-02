@@ -64,7 +64,8 @@ Captured from a live instance seeded with demo data — reproduce them with
 - Member self-service: manage subscriptions, delivery preference
   (regular / digest / nomail), re-enable, unsubscribe
 - Members-only archives: threaded browsing, full-text search (SQLite FTS5),
-  MIME-aware rendering with sanitized HTML and attachment downloads
+  MIME-aware rendering with sanitized HTML and attachment downloads, plus
+  self-service "email me this post" resend
 - Per-list admin console (settings, members, roles, moderation, allowlist,
   bounces, audit) and a server-admin area (domains, lists, administrators)
 

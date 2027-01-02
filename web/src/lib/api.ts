@@ -152,6 +152,19 @@ export async function getArchiveEntry(
 	return res.json();
 }
 
+export async function sendArchiveEntry(
+	domain: string,
+	listName: string,
+	id: number
+): Promise<{ status: string; to: string }> {
+	const res = await fetch(
+		`/api/lists/${encodeURIComponent(domain)}/${encodeURIComponent(listName)}/archives/${id}/send`,
+		{ method: 'POST', headers: jsonHeaders }
+	);
+	await throwOnError(res);
+	return res.json();
+}
+
 // --- Role console (ADR 0015) ---
 
 export async function getConsoleLists(): Promise<ConsoleList[]> {
